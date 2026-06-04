@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AkıllıBelediye — AI Destekli Şikayet & Karar Destek Sistemi</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav id="mainNav">
+  <a href="#" class="nav-logo">
+    🏛️ AkıllıBelediye
+    <span class="nav-logo-badge">AI</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#sikayet">Şikayet oluştur</a></li>
+    <li><a href="#panel">Yönetim Paneli</a></li>
+    <li><a href="#cozumler">Çözümler</a></li>
+    <li><a href="#iletisim">İletişim</a></li>
+  </ul>
+  <a href="#sikayet" class="nav-cta">Şikayet Başlat →</a>
+</nav>
+
+<section class="hero" id="anasayfa">
+  <div class="hero-bg-shapes">
+    <div class="hero-circle"></div>
+    <div class="hero-circle"></div>
+    <div class="hero-circle"></div>
+    <div class="hero-dot"></div>
+    <div class="hero-dot"></div>
+    <div class="hero-dot"></div>
+  </div>
+
+  <div class="hero-wrapper">
+    <div class="hero-content">
+      <div class="hero-tag">
+        <span class="hero-tag-dot"></span>
+        AI Destekli Karar Destek Sistemi
+      </div>
+      <h1>
+        Şehrinizi
+        <span>Birlikte İnşa</span>
+        Edelim
+      </h1>
+      <p class="hero-sub">
+        Şikayetleriniz artık yapay zeka ile analiz ediliyor, önceliklendiriliyor ve çözüme kavuşturuluyor. Şeffaf, hızlı ve akıllı belediyecilik.
+      </p>
+    </div>
+
+    <div class="hero-action-right">
+      <a href="#sikayet" class="btn-primary btn-large">📝 Şikayet oluştur</a>
+    </div>
+  </div>
+
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <span class="hero-stat-num" data-target="12847">0</span>
+      <span class="hero-stat-label">Toplam Şikayet</span>
+    </div>
+    <div class="hero-stat">
+      <span class="hero-stat-num" data-target="94">0</span>
+      <span class="hero-stat-label">% Çözüm Oranı</span>
+    </div>
+    <div class="hero-stat">
+      <span class="hero-stat-num" data-target="3">0</span>
+      <span class="hero-stat-label">Ort. Çözüm Günü</span>
+    </div>
+    <div class="hero-stat">
+      <span class="hero-stat-num" data-target="4820">0</span>
+      <span class="hero-stat-label">Aktif Kullanıcı</span>
+    </div>
+  </div>
+</section>
+
+<section id="sikayet">
+  <span class="section-label reveal">Vatandaş Portalı</span>
+  <div class="complaint-layout">
+    <div class="reveal-left" style="transition-delay:0.1s">
+      <div class="complaint-form-card">
+        <div class="ai-badge">
+          🤖 AI Analiz Aktif — Şikayetiniz otomatik analiz edilecek
+        </div>
+        <div class="form-title">Şikayet Bildirim Formu</div>
+
+        <div class="form-row">
+          <label class="form-label">Konum</label>
+          <input type="text" class="form-input" id="konum" placeholder="📍 Mahalle, sokak veya adres...">
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Şikayetiniz</label>
+          <textarea class="form-textarea" id="aciklama" placeholder="Şikayetinizi detaylı olarak buraya yazın..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Fotoğraf Ekle</label>
+          <div class="photo-upload" id="photoUpload">
+            <input type="file" accept="image/*" multiple onchange="handlePhotos(this)">
+            <div class="upload-icon">📷</div>
+            <div class="upload-text">
+              <strong>Dosya seçin</strong> veya sürükle bırak<br>
+              PNG, JPG, WEBP — Max 10MB
+            </div>
+          </div>
+          <div class="photo-preview" id="photoPreview"></div>
+        </div>
+
+        <button class="ai-analyze-btn" onclick="analyzeComplaint()">
+          🤖 Gönder
+        </button>
+
+        <div class="ai-result-box" id="aiResult">
+          <div class="ai-result-title">🔍 AI Analiz Sonucu</div>
+          <div class="ai-result-text" id="aiResultText"></div>
+          <div class="ai-result-tags" id="aiResultTags"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="complaint-info reveal-right" style="transition-delay:0.2s">
+      <h2 class="section-title" style="margin-bottom:12px">Şikayetiniz<br>AI Gücüyle<br>Çözüme Ulaşır</h2>
+      <p class="section-sub" style="margin-bottom:36px">Yapay zeka sistemi şikayetinizi saniyeler içinde analiz ederek ilgili birime yönlendirir.</p>
+
+      <div class="info-card">
+        <div class="info-card-icon" style="background:rgba(139, 37, 32, 0.1)">🎯</div>
+        <h3>Otomatik Yönlendirme</h3>
+        <p>AI, şikayetinizin içeriğini analiz ederek en doğru birime iletir.</p>
+      </div>
+      <div class="info-card">
+        <div class="info-card-icon" style="background:rgba(43, 122, 75, 0.1)">⚡</div>
+        <h3>Hızlı Çözüm</h3>
+        <p>Konum ve fotoğraf verileriyle ekiplerimiz soruna anında müdahale eder.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="panel">
+  <div class="panel-header reveal">
+    <div>
+      <span class="section-label">Yönetim Paneli</span>
+      <h2 class="section-title">Belediye Kontrol<br>Merkezi</h2>
+      <p class="section-sub">Tüm şikayetleri, öncelikleri ve çözüm süreçlerini tek ekranda yönetin.</p>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:13px;color:rgba(255,255,255,0.4);margin-bottom:6px">Son güncelleme</div>
+      <div style="font-size:15px;color:white;font-weight:600" id="lastUpdate">—</div>
+    </div>
+  </div>
+
+  <div class="panel-grid reveal" style="transition-delay:0.1s">
+    <div class="panel-stat-card">
+      <span class="panel-stat-num">247</span>
+      <div class="panel-stat-change up">↑ 12 bugün</div>
+      <div class="panel-stat-label">Bekleyen Şikayet</div>
+    </div>
+    <div class="panel-stat-card">
+      <span class="panel-stat-num">89</span>
+      <div class="panel-stat-change up">↑ 5 aktif ekip</div>
+      <div class="panel-stat-label">İşlemdeki Şikayet</div>
+    </div>
+    <div class="panel-stat-card">
+      <span class="panel-stat-num">1.204</span>
+      <div class="panel-stat-change up">↑ Bu ay %8</div>
+      <div class="panel-stat-label">Bu Ay Çözülen</div>
+    </div>
+    <div class="panel-stat-card">
+      <span class="panel-stat-num">4.2s</span>
+      <div class="panel-stat-change down">↓ 0.8s iyileşme</div>
+      <div class="panel-stat-label">Ort. AI Yanıt Süresi</div>
+    </div>
+  </div>
+
+  <div class="decision-panel reveal" style="transition-delay:0.15s">
+    <div class="decision-card">
+      <div class="decision-title">🚨 Kritik Bölge Analizi</div>
+      <div class="decision-value">%78</div>
+      <div class="decision-desc">
+        Son 7 günde şikayet yoğunluğu en fazla Yakutiye bölgesinde tespit edildi.
+      </div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-title">📈 AI Önerisi</div>
+      <div class="decision-desc" style="margin-top: 12px;">
+        Yol bakım ekiplerinin kampüs ve üniversite bölgesine kaydırılması öneriliyor.
+      </div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-title">🧠 Trend Analizi</div>
+      <div class="decision-desc" style="margin-top: 12px;">
+        Son 30 günde aydınlatma şikayetlerinde %24 artış gözlemlendi.
+      </div>
+    </div>
+  </div>
+
+  <div class="complaints-table-wrap reveal" style="transition-delay:0.2s">
+    <div class="table-header">
+      <div class="table-title">📋 Aktif Şikayet Listesi</div>
+      <div class="table-filters">
+        <button class="filter-btn active" onclick="filterComplaints(this,'hepsi')">Hepsi</button>
+        <button class="filter-btn" onclick="filterComplaints(this,'beklemede')">Beklemede</button>
+        <button class="filter-btn" onclick="filterComplaints(this,'islemde')">İşlemde</button>
+        <button class="filter-btn" onclick="filterComplaints(this,'cozuldu')">Çözüldü</button>
+      </div>
+    </div>
+
+    <div class="complaint-row complaint-row-head" style="padding:14px 28px">
+      <div>Şikayet</div>
+      <div>Öncelik</div>
+      <div>Durum</div>
+      <div>AI Skoru</div>
+      <div>Tarih</div>
+    </div>
+
+    <div id="complaintRows"></div>
+  </div>
+</section>
+
+<section id="cozumler">
+  <div class="solutions-header reveal">
+    <div>
+      <span class="section-label">Başarı Hikayeleri</span>
+      <h2 class="section-title">Çözüme Ulaşan<br>Şikayetler</h2>
+      <p class="section-sub">AI desteğiyle çözüme kavuşturulan gerçek vakalar.</p>
+    </div>
+    <a href="#" class="btn-primary" style="white-space:nowrap">Tümünü Gör →</a>
+  </div>
+
+  <div class="solutions-grid">
+    <div class="solution-card reveal" style="transition-delay:0.1s">
+      <div class="solution-card-img" style="background:linear-gradient(135deg,#fcf0f0,#fadbd8)">🛣️</div>
+      <div class="solution-card-body">
+        <div class="solution-category" style="color:var(--accent)">Yol & Altyapı</div>
+        <h3>Cumhuriyet Caddesi'ndeki Çökmüş Yol Onarıldı</h3>
+        <p>AI sistemi yüksek trafik yoğunluğunu tespit ederek bu şikayeti acil öncelikle değerlendirdi. 48 saat içinde ekip yönlendirildi.</p>
+        <div class="solution-meta">
+          <span class="solution-time">⏱️ 48 saatte çözüldü</span>
+          <span class="solution-badge">✅ Çözüldü</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="solution-card reveal" style="transition-delay:0.2s">
+      <div class="solution-card-img" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7)">💡</div>
+      <div class="solution-card-body">
+        <div class="solution-category" style="color:var(--accent2)">Aydınlatma</div>
+        <h3>Yenişehir Parkı Aydınlatması Yenilendi</h3>
+        <p>5 farklı nokta için gelen şikayetler AI tarafından tek proje olarak birleştirildi. Tüm sokak aydınlatması tek seferde yenilendi.</p>
+        <div class="solution-meta">
+          <span class="solution-time">⏱️ 5 günde çözüldü</span>
+          <span class="solution-badge">✅ Çözüldü</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="solution-card reveal" style="transition-delay:0.3s">
+      <div class="solution-card-img" style="background:linear-gradient(135deg,#f0f4ff,#dbeafe)">💧</div>
+      <div class="solution-card-body">
+        <div class="solution-category" style="color:#2c5282">Su & Kanalizasyon</div>
+        <h3>Terminal Caddesi'nde Patlak Boru Giderildi</h3>
+        <p>Fotoğraf analizi ile AI, sızıntının kritik seviyede olduğunu belirledi. Nöbet ekibi gece mesaiye çıkarak sorunu giderdi.</p>
+        <div class="solution-meta">
+          <span class="solution-time">⏱️ 6 saatte çözüldü</span>
+          <span class="solution-badge">✅ Çözüldü</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DİNAMİK HARİTA ALANI -->
+<div class="map-section">
+  <span class="section-label reveal" style="color:rgba(255,255,255,0.6)">Canlı Harita</span>
+  <h2 class="section-title reveal" style="color:white;margin-top:8px">Şikayetler<br>Haritada</h2>
+  <div class="map-container reveal" style="transition-delay:0.2s">
+    
+    <div id="citizenMap" style="width: 100%; height: 100%; z-index: 1;"></div>
+
+    <div class="map-overlay" style="z-index: 400;">
+      <div class="map-legend-item"><span class="legend-dot" style="background:#8b2520"></span>Kritik Yoğunluk (50+ Şikayet)</div>
+      <div class="map-legend-item"><span class="legend-dot" style="background:#d97706"></span>Orta Yoğunluk (15-50 Şikayet)</div>
+      <div class="map-legend-item"><span class="legend-dot" style="background:#2b7a4b"></span>Düşük Yoğunluk (1-15 Şikayet)</div>
+    </div>
+  </div>
+</div>
+
+<section id="iletisim">
+  <span class="section-label reveal">Destek</span>
+  <div class="contact-layout">
+    <div class="reveal-left" style="transition-delay:0.1s">
+      <h2 class="section-title">Bizimle<br>İletişime<br>Geçin</h2>
+      <p class="section-sub" style="margin-bottom:36px">Sorularınız için aşağıdaki kanallardan bize ulaşabilirsiniz.</p>
+
+      <div class="contact-info">
+        <div class="contact-item">
+          <div class="contact-icon" style="background:rgba(139, 37, 32, 0.1)">📍</div>
+          <div>
+            <h4>Adres</h4>
+            <p>Belediye Hizmet Binası<br>Yakutiye, Erzurum</p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon" style="background:rgba(43, 122, 75, 0.1)">📞</div>
+          <div>
+            <h4>Telefon</h4>
+            <p>ALO 153 — Belediye Hattı<br>+90 (444) 00 00</p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon" style="background:rgba(30, 58, 95, 0.1)">✉️</div>
+          <div>
+            <h4>E-posta</h4>
+            <p>sikayet@belediye.gov.tr<br>destek@belediye.gov.tr</p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon" style="background:rgba(217, 119, 6, 0.1)">🕐</div>
+          <div>
+            <h4>Çalışma Saatleri</h4>
+            <p>Hafta içi 08:00 – 17:00<br>AI sistemi 7/24 aktif</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="contact-form reveal-right" style="transition-delay:0.2s">
+      <div class="contact-form-title">Mesaj Gönder</div>
+      <div class="form-row">
+        <label class="form-label">Ad Soyad</label>
+        <input type="text" class="form-input" placeholder="Adınız ve soyadınız">
+      </div>
+      <div class="form-row">
+        <label class="form-label">E-posta</label>
+        <input type="email" class="form-input" placeholder="ornek@email.com">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Konu</label>
+        <select class="form-select">
+          <option>Genel Bilgi</option>
+          <option>Şikayet Takibi</option>
+          <option>Teknik Destek</option>
+          <option>Öneri & Geri Bildirim</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Mesajınız</label>
+        <textarea class="form-textarea" placeholder="Mesajınızı yazın..."></textarea>
+      </div>
+      <button class="contact-send-btn" onclick="sendContact()">
+        📤 Mesajı Gönder
+      </button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-top">
+    <div>
+      <div class="footer-logo">🏛️ AkıllıBelediye</div>
+      <p style="font-size:14px;margin-top:12px;max-width:260px;line-height:1.6">Yapay zeka destekli akıllı şehir yönetim sistemi.</p>
+    </div>
+    <div class="footer-links">
+      <div class="footer-col">
+        <h4>Sistem</h4>
+        <a href="#sikayet">Şikayet oluştur</a>
+        <a href="#panel">Yönetim Paneli</a>
+        <a href="#cozumler">Çözülen Şikayetler</a>
+        <a href="#">Canlı Harita</a>
+      </div>
+      <div class="footer-col">
+        <h4>Yasal</h4>
+        <a href="#">KVKK Aydınlatma</a>
+        <a href="#">Gizlilik Politikası</a>
+        <a href="#">Kullanım Şartları</a>
+        <a href="#">Çerez Politikası</a>
+      </div>
+      <div class="footer-col">
+        <h4>İletişim</h4>
+        <a href="#">ALO 153</a>
+        <a href="#">sikayet@belediye.gov.tr</a>
+        <a href="#">Sık Sorulan Sorular</a>
+        <a href="#">Yardım Merkezi</a>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>© 2026 AkıllıBelediye. Tüm hakları saklıdır.</span>
+    <div class="footer-ai-badge">🤖 AI Destekli Sistem — 7/24 Aktif</div>
+  </div>
+</footer>
+
+<div class="toast" id="toast">
+  <span id="toastIcon">✅</span>
+  <span id="toastMsg"></span>
+</div>
+
+<div class="chatbot-toggle" onclick="toggleChatbot()">
+  💬
+</div>
+
+<div class="chatbot-box" id="chatbotBox">
+  <div class="chatbot-header">
+    <div>
+      <strong>AI Belediye Asistanı</strong>
+      <div class="chatbot-status">● Çevrimiçi</div>
+    </div>
+    <button onclick="toggleChatbot()">✕</button>
+  </div>
+
+  <div class="chatbot-messages" id="chatMessages">
+    <div class="bot-msg">
+      Merhaba 👋<br>
+      Şikayet, çözüm süreci veya belediye hizmetleri hakkında yardımcı olabilirim.
+    </div>
+  </div>
+
+  <div class="chatbot-input-area">
+    <input type="text" id="chatInput" placeholder="Mesaj yazın...">
+    <button onclick="sendChat()">Gönder</button>
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

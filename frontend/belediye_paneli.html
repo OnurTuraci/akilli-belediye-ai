@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AkıllıBelediye — Yetkili Şikayet Yönetim Terminali</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Leaflet CSS (Harita için) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Chart.js (Analiz grafikleri için) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root {
+  --primary: #1e3a5f; 
+  --accent: #8b2520; 
+  --accent2: #2b7a4b; 
+  --bg: #f0f2f5; 
+  --card: #ffffff;
+  --text: #1e293b; 
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --spam-bg: #fef2f2;
+  --spam-border: #fca5a5;
+  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+/* ---- SIDEBAR ---- */
+.sidebar { width: 280px; background: var(--primary); color: white; display: flex; flex-direction: column; z-index: 10; }
+.sidebar-header { padding: 24px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.sidebar-logo { font-family: 'Montserrat', sans-serif; font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.sidebar-nav { padding: 24px 0; flex: 1; }
+.nav-item { padding: 12px 24px; display: block; color: rgba(255,255,255,0.7); text-decoration: none; font-size: 14px; font-weight: 500; transition: all 0.2s; cursor: pointer; }
+.nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); color: white; border-left: 4px solid var(--accent); }
+.user-profile { padding: 20px 24px; background: rgba(0,0,0,0.2); display: flex; align-items: center; gap: 12px; font-size: 13px; }
+
+/* ---- MAIN CONTENT ---- */
+.main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.top-header { background: white; padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); z-index: 5; }
+.header-title h1 { font-family: 'Montserrat', sans-serif; font-size: 20px; font-weight: 700; color: var(--primary); }
+.header-title p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+/* ---- VIEWS (Sekme Yapısı) ---- */
+.view-section { display: none; flex-direction: column; height: 100%; overflow: hidden; }
+.view-section.active { display: flex; animation: fadeIn 0.3s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ---- TOOLBAR (Sıralama & Filtreleme) ---- */
+.toolbar { padding: 20px 40px; background: white; border-bottom: 1px solid var(--border); display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.control-group { display: flex; align-items: center; gap: 10px; }
+.control-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.select-box { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-family: 'Inter', sans-serif; outline: none; cursor: pointer; background: var(--bg); }
+
+/* ---- COMPLAINTS LIST ---- */
+.complaints-container { padding: 30px 40px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+
+/* ---- COMPLAINT CARD ---- */
+.complaint-card { background: white; border-radius: 12px; padding: 24px; box-shadow: var(--shadow); border: 1px solid var(--border); border-left: 5px solid var(--primary); display: flex; gap: 24px; transition: transform 0.2s; }
+.complaint-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+.complaint-card.priority-3 { border-left-color: var(--accent); }
+.complaint-card.priority-2 { border-left-color: #d97706; }
+.complaint-card.priority-1 { border-left-color: var(--accent2); }
+.complaint-card.spam { background: var(--spam-bg); border-color: var(--spam-border); border-left-color: #ef4444; opacity: 0.85; }
+.card-left { flex: 1; }
+.card-header { display: flex; justify-content: space-between; margin-bottom: 12px; }
+.user-info { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+.user-badge { background: #e2e8f0; color: var(--primary); padding: 3px 8px; border-radius: 100px; font-size: 11px; font-weight: 700; }
+.date-info { font-size: 12px; color: var(--muted); }
+.complaint-text { font-size: 14px; line-height: 1.6; color: var(--text); margin-bottom: 16px; }
+.card-meta { display: flex; gap: 16px; align-items: center; font-size: 12px; font-weight: 500; }
+.meta-item { display: flex; align-items: center; gap: 6px; }
+.meta-item.spam-alert { color: #ef4444; font-weight: 700; background: rgba(239,68,68,0.1); padding: 4px 10px; border-radius: 6px;}
+.meta-item.safe-alert { color: var(--accent2); background: rgba(43,122,75,0.1); padding: 4px 10px; border-radius: 6px;}
+.card-right { width: 240px; display: flex; flex-direction: column; justify-content: space-between; border-left: 1px solid var(--border); padding-left: 24px; }
+.status-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.5px;}
+.status-select { width: 100%; padding: 10px; border-radius: 8px; border: 2px solid var(--border); font-size: 13px; font-weight: 600; cursor: pointer; outline:none; transition: all 0.2s; }
+.status-select.beklemede { background: #fffbeb; border-color: #fcd34d; color: #b45309; }
+.status-select.islemde { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.status-select.cozuldu { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.priority-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-align: center; margin-top: 10px; }
+.p-3 { background: rgba(139,37,32,0.1); color: var(--accent); }
+.p-2 { background: rgba(217,119,6,0.1); color: #d97706; }
+.p-1 { background: rgba(43,122,75,0.1); color: var(--accent2); }
+
+/* ---- TOAST ---- */
+.toast { position: fixed; bottom: 30px; right: 30px; background: var(--primary); color: white; padding: 16px 24px; border-radius: 8px; font-size: 14px; font-weight: 500; box-shadow: 0 10px 30px rgba(0,0,0,0.3); transform: translateY(80px); opacity: 0; transition: all 0.4s ease; z-index: 9999; }
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* ---- ANALİZ SEKMESİ ---- */
+.analytics-container { padding: 30px 40px; overflow-y: auto; flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.chart-card { background: white; border-radius: 12px; padding: 24px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.chart-title { font-family: 'Montserrat', sans-serif; font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 20px; }
+.metrics-row { grid-column: 1 / -1; display: flex; gap: 24px; }
+.metric-box { flex: 1; background: var(--primary); color: white; padding: 24px; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; }
+.metric-box::after { content: ''; position: absolute; right: -20px; bottom: -20px; width: 100px; height: 100px; background: rgba(255,255,255,0.1); border-radius: 50%; }
+.metric-box.danger { background: var(--accent); }
+.metric-box.success { background: var(--accent2); }
+.metric-value { font-size: 32px; font-weight: 800; font-family: 'Montserrat'; }
+.metric-label { font-size: 13px; opacity: 0.8; font-weight: 500; }
+
+/* ---- HARİTA SEKMESİ ---- */
+#mapContainer { width: 100%; height: 100%; z-index: 1; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-logo">🏛️ AkıllıBelediye AI</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a onclick="switchTab('view-sikayetler', this)" class="nav-item active">📋 Gelen Şikayetler</a>
+    <a onclick="switchTab('view-analiz', this)" class="nav-item">📊 Analiz & Karar Destek</a>
+    <a onclick="switchTab('view-harita', this)" class="nav-item">🗺️ Şehir Haritası</a>
+  </nav>
+  <div class="user-profile">
+    <div style="font-size:24px">👨‍💼</div>
+    <div>
+      <div style="font-weight:700">Yetkili Paneli</div>
+      <div style="color:rgba(255,255,255,0.6)">Saha Operasyonları</div>
+    </div>
+  </div>
+</aside>
+
+<main class="main-content">
+  <header class="top-header">
+    <div class="header-title">
+      <h1 id="pageTitle">Şikayet Yönetim Merkezi</h1>
+      <p id="pageDesc">Yapay zeka analizli gelen kutusu ve operasyon atama ekranı.</p>
+    </div>
+    <div style="font-size:13px; font-weight:600;" id="pendingHeader">Bekleyen Görev: <span id="pendingCount" style="color:var(--accent)">0</span></div>
+  </header>
+
+  <!-- GÖRÜNÜM 1: ŞİKAYETLER -->
+  <div id="view-sikayetler" class="view-section active">
+    <div class="toolbar">
+      <div class="control-group">
+        <span class="control-label">Sırala:</span>
+        <select class="select-box" id="sortSelect" onchange="applyFiltersAndSort()">
+          <option value="newest">Zaman: En Yeniden En Eskiye</option>
+          <option value="oldest">Zaman: En Eskiden En Yeniye</option>
+          <option value="priority-desc">Öncelik: Kritikten Düşüğe</option>
+          <option value="user-spam">Kullanıcı: En Çok Şikayet Edenler</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">Filtre (Spam):</span>
+        <select class="select-box" id="spamSelect" onchange="applyFiltersAndSort()">
+          <option value="all">Tümünü Göster</option>
+          <option value="safe">Sadece Güvenli Olanlar</option>
+          <option value="spam">Sadece Spam/Şüpheli</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">Filtre (Durum):</span>
+        <select class="select-box" id="statusSelect" onchange="applyFiltersAndSort()">
+          <option value="all">Tüm Durumlar</option>
+          <option value="beklemede">Beklemede</option>
+          <option value="islemde">Çalışmalar Devam Ediyor</option>
+          <option value="cozuldu">Çözüldü</option>
+        </select>
+      </div>
+    </div>
+    <div class="complaints-container" id="complaintsContainer"></div>
+  </div>
+
+  <!-- GÖRÜNÜM 2: ANALİZ VE KARAR DESTEK -->
+  <div id="view-analiz" class="view-section">
+    <div class="analytics-container">
+      <div class="metrics-row">
+        <div class="metric-box danger">
+          <div class="metric-value">%42</div>
+          <div class="metric-label">Altyapı Şikayetlerinde Artış (Son 7 Gün)</div>
+        </div>
+        <div class="metric-box success">
+          <div class="metric-value">4.2 Saat</div>
+          <div class="metric-label">Ortalama Çözüm Süresi İyileşmesi</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-value">Yakutiye</div>
+          <div class="metric-label">Yapay Zeka Odak Bölgesi Önerisi</div>
+        </div>
+      </div>
+      
+      <div class="chart-card">
+        <div class="chart-title">İlçelere Göre Şikayet Dağılımı</div>
+        <canvas id="districtChart"></canvas>
+      </div>
+      
+      <div class="chart-card">
+        <div class="chart-title">Haftalık Çözüm Performansı</div>
+        <canvas id="performanceChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- GÖRÜNÜM 3: ŞEHİR HARİTASI -->
+  <div id="view-harita" class="view-section">
+    <div id="mapContainer"></div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast">Yükleniyor...</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const API_BASE_URL = "http://127.0.0.1:8000";
+let complaintsData = [];
+let map;
+let isChartsInit = false;
+let charts = [];
+let overviewData = null;
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+    .replaceAll('"','&quot;').replaceAll("'",'&#039;');
+}
+async function apiGet(path) {
+  const response = await fetch(`${API_BASE_URL}${path}`);
+  if (!response.ok) throw new Error(await response.text());
+  return await response.json();
+}
+function backendStatusToPanel(status) {
+  return { pending: 'beklemede', in_progress: 'islemde', resolved: 'cozuldu', rejected: 'cozuldu' }[status] || 'beklemede';
+}
+function panelStatusToBackend(status) {
+  return { beklemede: 'pending', islemde: 'in_progress', cozuldu: 'resolved' }[status] || 'pending';
+}
+function backendPriorityToPanel(priority) {
+  return { low: 1, medium: 2, high: 3, critical: 3 }[priority] || 1;
+}
+function formatDate(value) {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '-';
+  return d.toLocaleString('tr-TR', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+}
+function convertComplaint(c) {
+  return {
+    id: c.id,
+    userName: 'Vatandaş',
+    userTotalComplaints: 1,
+    dateTimestamp: c.created_at ? new Date(c.created_at).getTime() : Date.now(),
+    dateText: formatDate(c.created_at),
+    location: c.location || 'Belirtilmedi',
+    text: c.description || c.title || 'Şikayet açıklaması yok',
+    title: c.title || 'Şikayet',
+    department: c.department || 'Birim belirlenmedi',
+    riskScore: c.risk_score || 1,
+    priority: backendPriorityToPanel(c.priority),
+    status: backendStatusToPanel(c.status),
+    isSpam: Boolean(c.is_possible_spam),
+    recommendedAction: c.recommended_action || c.ai_summary || 'İlgili ekip tarafından incelenmelidir.',
+    assignedTeam: c.assigned_team || c.department || 'İlgili ekip',
+    estimatedTime: c.estimated_solution_time || 'Belirlenmedi',
+    estimatedCost: c.estimated_cost || 'Saha incelemesi sonrası belirlenmeli'
+  };
+}
+
+function switchTab(tabId, element) {
+  document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  element.classList.add('active');
+
+  const title = document.getElementById('pageTitle');
+  const desc = document.getElementById('pageDesc');
+  const pendingHeader = document.getElementById('pendingHeader');
+
+  if(tabId === 'view-sikayetler') {
+    title.textContent = 'Şikayet Yönetim Merkezi';
+    desc.textContent = 'Yapay zeka analizli gelen kutusu ve operasyon atama ekranı.';
+    pendingHeader.style.display = 'block';
+  } else if (tabId === 'view-analiz') {
+    title.textContent = 'AI Karar Destek & Analitik';
+    desc.textContent = 'Veritabanındaki şikayetlere göre dağılım ve performans.';
+    pendingHeader.style.display = 'none';
+    initCharts();
+  } else if (tabId === 'view-harita') {
+    title.textContent = 'Canlı Operasyon Haritası';
+    desc.textContent = 'Veritabanındaki şikayet konumlarına göre yoğunluk haritası.';
+    pendingHeader.style.display = 'none';
+    setTimeout(initMap, 100);
+  }
+}
+
+function getPriorityText(level) {
+  if(level === 3) return { text: '🚨 KRİTİK', class: 'p-3' };
+  if(level === 2) return { text: '🟠 ORTA', class: 'p-2' };
+  return { text: '🟢 DÜŞÜK', class: 'p-1' };
+}
+function getStatusClass(status) { return status || ''; }
+
+function renderComplaints(data) {
+  const container = document.getElementById('complaintsContainer');
+  container.innerHTML = '';
+  let pending = 0;
+
+  if (!data.length) {
+    document.getElementById('pendingCount').textContent = '0';
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);">Veritabanında şikayet bulunamadı veya backend bağlantısı yok.</div>`;
+    return;
+  }
+
+  data.forEach(item => {
+    if(item.status === 'beklemede') pending++;
+    const pri = getPriorityText(item.priority);
+    const spamAlert = item.isSpam
+      ? `<span class="meta-item spam-alert">⚠️ AI Tespiti: Spam / Şüpheli</span>`
+      : `<span class="meta-item safe-alert">✅ AI Tespiti: Güvenli</span>`;
+
+    container.innerHTML += `
+      <div class="complaint-card priority-${item.priority} ${item.isSpam ? 'spam' : ''}">
+        <div class="card-left">
+          <div class="card-header">
+            <div class="user-info">👤 ${escapeHtml(item.userName)} <span class="user-badge">${escapeHtml(item.userTotalComplaints)} Bildirim</span></div>
+            <div class="date-info">🕒 ${escapeHtml(item.dateText)}</div>
+          </div>
+          <div class="complaint-text"><strong>${escapeHtml(item.title)}</strong><br>${escapeHtml(item.text)}</div>
+          <div class="card-meta">
+            <span class="meta-item">📍 ${escapeHtml(item.location)}</span>
+            <span class="meta-item">🏢 ${escapeHtml(item.department)}</span>
+            <span class="meta-item">🧠 Risk: ${escapeHtml(item.riskScore)}/10</span>
+            ${spamAlert}
+          </div>
+          <div style="margin-top:14px;padding:14px 16px;background:#f8fafc;border:1px solid var(--border);border-left:4px solid var(--accent2);border-radius:10px;font-size:13px;line-height:1.55;">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--accent2);margin-bottom:6px;">🤖 AI Çözüm Önerisi</div>
+            <div>${escapeHtml(item.recommendedAction)}</div>
+            <div style="margin-top:8px;color:var(--muted);font-size:12px;">👷 ${escapeHtml(item.assignedTeam)} &nbsp;•&nbsp; ⏱️ ${escapeHtml(item.estimatedTime)} &nbsp;•&nbsp; 💰 ${escapeHtml(item.estimatedCost)}</div>
+          </div>
+        </div>
+        <div class="card-right">
+          <div>
+            <div class="status-label">Operasyon Durumu</div>
+            <select class="status-select ${getStatusClass(item.status)}" onchange="updateStatus(${item.id}, this)">
+              <option value="beklemede" ${item.status === 'beklemede' ? 'selected' : ''}>⏳ Beklemede</option>
+              <option value="islemde" ${item.status === 'islemde' ? 'selected' : ''}>🚧 Çalışmalar Devam Ediyor</option>
+              <option value="cozuldu" ${item.status === 'cozuldu' ? 'selected' : ''}>✅ Şikayet Çözüldü</option>
+            </select>
+          </div>
+          <div style="text-align:right;"><div class="status-label">Öncelik Seviyesi</div><span class="priority-badge ${pri.class}">${pri.text}</span></div>
+        </div>
+      </div>`;
+  });
+  document.getElementById('pendingCount').textContent = pending;
+}
+
+async function updateStatus(id, selectElement) {
+  const newStatus = selectElement.value;
+  const item = complaintsData.find(c => c.id === id);
+  if (item) item.status = newStatus;
+
+  try {
+    await fetch(`${API_BASE_URL}/complaints/${id}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: panelStatusToBackend(newStatus) })
+    });
+    showToast(`✅ Şikayet #${id} durumu güncellendi.`);
+  } catch (err) {
+    console.warn('Backend durum güncelleme hatası:', err);
+    showToast(`⚠️ Panel içinde güncellendi, backend bağlantısı alınamadı.`);
+  }
+  applyFiltersAndSort();
+}
+
+function applyFiltersAndSort() {
+  const sortVal = document.getElementById('sortSelect').value;
+  const spamVal = document.getElementById('spamSelect').value;
+  const statusVal = document.getElementById('statusSelect').value;
+  let filteredData = [...complaintsData];
+
+  if(spamVal === 'safe') filteredData = filteredData.filter(c => !c.isSpam);
+  else if (spamVal === 'spam') filteredData = filteredData.filter(c => c.isSpam);
+  if(statusVal !== 'all') filteredData = filteredData.filter(c => c.status === statusVal);
+
+  if(sortVal === 'newest') filteredData.sort((a,b) => b.dateTimestamp - a.dateTimestamp);
+  else if(sortVal === 'oldest') filteredData.sort((a,b) => a.dateTimestamp - b.dateTimestamp);
+  else if(sortVal === 'priority-desc') filteredData.sort((a,b) => b.priority - a.priority);
+  else if(sortVal === 'user-spam') filteredData.sort((a,b) => b.userTotalComplaints - a.userTotalComplaints);
+  renderComplaints(filteredData);
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+async function loadBackendData() {
+  try {
+    const [complaints, overview] = await Promise.all([
+      apiGet('/complaints?order=desc&limit=500'),
+      apiGet('/dashboard/overview').catch(() => null)
+    ]);
+    overviewData = overview;
+    complaintsData = Array.isArray(complaints) ? complaints.map(convertComplaint) : [];
+  } catch (err) {
+    console.error('Backend verisi alınamadı:', err);
+    complaintsData = [];
+    overviewData = null;
+  }
+  applyFiltersAndSort();
+}
+
+const locationCoordinates = {
+  'Yakutiye': [39.9055, 41.2722], 'Cumhuriyet': [39.9055, 41.2722], 'Gez': [39.9150, 41.2500],
+  'Atatürk Üniversitesi': [39.8970, 41.2420], 'Üniversite': [39.8970, 41.2420], 'Kampüs': [39.8970, 41.2420],
+  'Palandöken': [39.8800, 41.2600], 'Yenişehir': [39.8800, 41.2600], 'Aziziye': [39.8900, 41.1900],
+  'Dadaşkent': [39.8900, 41.1900], 'Şükrüpaşa': [39.9210, 41.2850], 'Yıldızkent': [39.8900, 41.2750]
+};
+function coordinatesForLocation(location) {
+  const text = String(location || 'Belirtilmedi');
+  for (const key in locationCoordinates) if (text.toLowerCase().includes(key.toLowerCase())) return locationCoordinates[key];
+  let hash = 0; for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash) + text.charCodeAt(i) | 0;
+  return [39.9043 + ((Math.abs(hash)%100)/100-.5)*.045, 41.2679 + ((Math.abs(hash>>3)%100)/100-.5)*.045];
+}
+function mapColor(count, risk) { if (risk >= 7 || count >= 5) return '#8b2520'; if (risk >= 4 || count >= 2) return '#d97706'; return '#2b7a4b'; }
+function getHeatmap() {
+  if (overviewData?.heatmap?.length) return overviewData.heatmap;
+  const grouped = {};
+  complaintsData.forEach(c => {
+    const loc = c.location || 'Belirtilmedi';
+    if (!grouped[loc]) grouped[loc] = { location: loc, complaint_count: 0, total: 0, dominant_category: c.department };
+    grouped[loc].complaint_count += 1; grouped[loc].total += Number(c.riskScore || 1);
+  });
+  return Object.values(grouped).map(x => ({ ...x, average_risk_score: Math.round((x.total / x.complaint_count) * 100) / 100 }));
+}
+function initMap() {
+  if (!map) {
+    map = L.map('mapContainer', { scrollWheelZoom:true, zoomControl:true }).setView([39.9043, 41.2679], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution:'&copy; OpenStreetMap contributors &copy; CARTO' }).addTo(map);
+  }
+  map.eachLayer(layer => { if(layer instanceof L.Circle || layer instanceof L.Marker) map.removeLayer(layer); });
+  const heat = getHeatmap();
+  const bounds = [];
+  heat.forEach(item => {
+    const coords = coordinatesForLocation(item.location); bounds.push(coords);
+    const color = mapColor(Number(item.complaint_count || 1), Number(item.average_risk_score || 1));
+    L.circle(coords, { color, fillColor:color, fillOpacity:.35, weight:2, radius: Math.max(180, Math.min(900, Number(item.complaint_count||1)*120 + Number(item.average_risk_score||1)*35)) })
+      .addTo(map).bindPopup(`<b>${escapeHtml(item.location)}</b><br>Şikayet Sayısı: ${escapeHtml(item.complaint_count)}<br>Ortalama Risk: ${escapeHtml(item.average_risk_score || '-')}`);
+  });
+  if (bounds.length > 1) map.fitBounds(bounds, { padding:[35,35], maxZoom:14 });
+  map.invalidateSize();
+}
+
+function initCharts() {
+  if (isChartsInit) return;
+  const byLocation = overviewData?.by_location || {};
+  const labels = Object.keys(byLocation).slice(0, 6);
+  const values = labels.map(k => byLocation[k]);
+  new Chart(document.getElementById('districtChart').getContext('2d'), { type:'doughnut', data:{ labels: labels.length ? labels : ['Veri yok'], datasets:[{ data: values.length ? values : [1], backgroundColor:['#1e3a5f','#8b2520','#2b7a4b','#cbd5e1','#d97706','#64748b'], borderWidth:0 }] }, options:{ cutout:'70%', responsive:true } });
+  const status = overviewData?.by_status || {};
+  new Chart(document.getElementById('performanceChart').getContext('2d'), { type:'bar', data:{ labels:['Beklemede','İşlemde','Çözüldü','Reddedildi'], datasets:[{ label:'Şikayet', data:[status.pending||0,status.in_progress||0,status.resolved||0,status.rejected||0], backgroundColor:'#2b7a4b', borderRadius:4 }] }, options:{ responsive:true, scales:{ y:{ beginAtZero:true } } } });
+  isChartsInit = true;
+}
+
+window.onload = loadBackendData;
+</script>
+</body>
+</html>
